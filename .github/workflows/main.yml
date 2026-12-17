@@ -73,15 +73,14 @@ jobs:
 
       - name: Apply HEMIS Student launcher icons
         run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow || true
           python3 - << 'EOF'
           from pathlib import Path
-          import subprocess, sys
-
           try:
               from PIL import Image
           except ImportError:
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "pillow"])
-              from PIL import Image
+              print("Pillow unavailable, keeping default icons.")
+              raise SystemExit(0)
 
           src = Path("public/icons/icon-512.png")
           if not src.exists():
@@ -118,8 +117,11 @@ jobs:
       - name: Build Debug APK
         working-directory: frontend/android
         run: |
+          if [ -n "$ANDROID_HOME" ] && [ ! -f local.properties ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+          fi
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -127,4 +129,4 @@ jobs:
           name: hemis-student-debug-apk
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-          
+          if-no-files-found: error
