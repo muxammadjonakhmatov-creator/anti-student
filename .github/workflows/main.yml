@@ -36,13 +36,29 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
       - name: Install frontend dependencies
-        run: npm install
+        run: |
+          npm install
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+      - name: Ensure Capacitor config
+        run: |
+          if [ ! -f "capacitor.config.ts" ] && [ ! -f "capacitor.config.json" ]; then
+            cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "uz.hemis.student",
+            "appName": "HEMIS Student",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          fi
 
       - name: Build web app (Vite + PWA)
         env:
@@ -70,27 +86,30 @@ jobs:
           src = Path("public/icons/icon-512.png")
           if not src.exists():
               src = Path("public/logo.jpg")
-          img = Image.open(src).convert("RGBA")
-          w, h = img.size
-          side = min(w, h)
-          img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+          if src.exists():
+              img = Image.open(src).convert("RGBA")
+              w, h = img.size
+              side = min(w, h)
+              img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
 
-          res_dir = Path("android/app/src/main/res")
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          for folder, sz in sizes.items():
-              target_dir = res_dir / folder
-              target_dir.mkdir(parents=True, exist_ok=True)
-              resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
-              resized.save(target_dir / "ic_launcher.png")
-              resized.save(target_dir / "ic_launcher_round.png")
-              resized.save(target_dir / "ic_launcher_foreground.png")
-          print("HEMIS Student Android icons updated.")
+              res_dir = Path("android/app/src/main/res")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              for folder, sz in sizes.items():
+                  target_dir = res_dir / folder
+                  target_dir.mkdir(parents=True, exist_ok=True)
+                  resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
+                  resized.save(target_dir / "ic_launcher.png")
+                  resized.save(target_dir / "ic_launcher_round.png")
+                  resized.save(target_dir / "ic_launcher_foreground.png")
+              print("HEMIS Student Android icons updated.")
+          else:
+              print("Logo file not found, keeping default icons.")
           EOF
 
       - name: Sync Capacitor Android project
